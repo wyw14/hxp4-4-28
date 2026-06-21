@@ -10,6 +10,28 @@ import {
 } from './signal';
 import type { Signal, SignalsData, TunerState, WeatherOffset } from './types';
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n * 255))).toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function rgbToCssString(r: number, g: number, b: number): string {
+  return `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+}
+
+function mixColorWithBlack(color: [number, number, number], factor: number): [number, number, number] {
+  const t = Math.max(0, Math.min(1, factor));
+  return [
+    color[0] * t,
+    color[1] * t,
+    color[2] * t
+  ];
+}
+
+function getSignalBaseColor(signal: Signal): [number, number, number] {
+  return getSignalColor(signal, 1.0);
+}
+
 class Game {
   private renderer: CRTRenderer | null = null;
   private audioManager: AudioManager;
@@ -40,6 +62,22 @@ class Game {
     binaryStream: HTMLElement;
     foundCount: HTMLElement;
     audioToggle: HTMLButtonElement;
+    analyzerStatus: HTMLElement;
+    channelList: HTMLElement;
+    currentColorPreview: HTMLElement;
+    currentChannelName: HTMLElement;
+    currentStrength: HTMLElement;
+    currentRGB: HTMLElement;
+    currentHEX: HTMLElement;
+    screenPalette: HTMLElement;
+    strengthGradient: HTMLElement;
+    gradientMarker: HTMLElement;
+    vhfBreakdown: HTMLElement;
+    uhfBreakdown: HTMLElement;
+    antennaBreakdown: HTMLElement;
+    vhfValueDisplay: HTMLElement;
+    uhfValueDisplay: HTMLElement;
+    antennaValueDisplay: HTMLElement;
   };
 
   constructor() {
@@ -61,7 +99,23 @@ class Game {
       signalDescription: get('signalOverlay').querySelector('.signal-description') as HTMLElement,
       binaryStream: get('signalOverlay').querySelector('.binary-stream') as HTMLElement,
       foundCount: get('foundCount'),
-      audioToggle: get('audioToggle') as HTMLButtonElement
+      audioToggle: get('audioToggle') as HTMLButtonElement,
+      analyzerStatus: get('analyzerStatus'),
+      channelList: get('channelList'),
+      currentColorPreview: get('currentColorPreview'),
+      currentChannelName: get('currentChannelName'),
+      currentStrength: get('currentStrength'),
+      currentRGB: get('currentRGB'),
+      currentHEX: get('currentHEX'),
+      screenPalette: get('screenPalette'),
+      strengthGradient: get('strengthGradient'),
+      gradientMarker: get('gradientMarker'),
+      vhfBreakdown: get('vhfBreakdown'),
+      uhfBreakdown: get('uhfBreakdown'),
+      antennaBreakdown: get('antennaBreakdown'),
+      vhfValueDisplay: get('vhfValueDisplay'),
+      uhfValueDisplay: get('uhfValueDisplay'),
+      antennaValueDisplay: get('antennaValueDisplay')
     };
   }
 
@@ -70,6 +124,7 @@ class Game {
       const signalsData = await this.loadSignals();
       this.signals = signalsData.signals;
       this.weatherSystem = new WeatherSystem(signalsData.weatherConfig);
+      this.initColorAnalyzer();
     } catch (e) {
       console.error('Failed to load signals:', e);
       return;
@@ -192,6 +247,124 @@ class Game {
       }
       this.elements.binaryStream.textContent = display.substring(0, Math.min(len + extra, 80));
     }
+
+    this.updateColorAnalyzer();
+  }
+
+  private initColorAnalyzer(): void {
+    const listEl = this.elements.channelList;
+    listEl.innerHTML = '';
+    for (const signal of this.signals) {
+      const baseColor = getSignalBaseColor(signal);
+      const colorCss = rgbToCssString(baseColor[0], baseColor[1], baseColor[2]);
+
+      const item = document.createElement('div');
+      item.className = 'channel-item';
+      item.dataset.signalId = signal.id;
+
+      item.innerHTML = `
+        <div class="channel-color" style="background-color: ${colorCss}; box-shadow: 0 0 6px ${colorCss}40;"></div>
+        <div class="channel-info">
+          <div class="channel-name">${signal.name}</div>
+          <div class="channel-id">${signal.id.toUpperCase()}</div>
+        </div>
+        <div class="channel-strength" data-strength>0%</div>
+      `;
+      listEl.appendChild(item);
+    }
+
+    const paletteEl = this.elements.screenPalette;
+    paletteEl.innerHTML = '';
+    for (let i = 0; i < 32; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'palette-cell';
+      cell.dataset.index = String(i);
+      paletteEl.appendChild(cell);
+    }
+
+    this.updateGradientBar();
+  }
+
+  private updateGradientBar(): void {
+    const signal = this.currentMatch.signal;
+    const baseColor = signal ? getSignalBaseColor(signal) : [0.08, 0.08, 0.1] as [number, number, number];
+
+    const stops: string[] = [];
+    const steps = 20;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const c = mixColorWithBlack(baseColor, t);
+      stops.push(`${rgbToCssString(c[0], c[1], c[2])} ${(t * 100).toFixed(1)}%`);
+    }
+
+    this.elements.strengthGradient.style.background = `linear-gradient(to right, ${stops.join(', ')})`;
+  }
+
+  private updateColorAnalyzer(): void {
+    const color = this.smoothedSignalColor;
+    const strength = this.smoothedStrength;
+    const signal = this.currentMatch.signal;
+
+    if (strength > 0.1) {
+      this.elements.analyzerStatus.textContent = 'ACTIVE';
+      this.elements.analyzerStatus.classList.add('active');
+    } else {
+      this.elements.analyzerStatus.textContent = 'SCANNING';
+      this.elements.analyzerStatus.classList.remove('active');
+    }
+
+    this.elements.currentColorPreview.style.backgroundColor = rgbToCssString(color[0], color[1], color[2]);
+    this.elements.currentColorPreview.style.boxShadow = `0 0 25px ${rgbToCssString(color[0], color[1], color[2])}60, inset 0 0 20px rgba(0, 0, 0, 0.3)`;
+
+    this.elements.currentChannelName.textContent = signal ? signal.name : 'NO SIGNAL';
+    this.elements.currentStrength.textContent = `${(strength * 100).toFixed(1)}%`;
+    this.elements.currentRGB.textContent = `${Math.round(color[0] * 255)}, ${Math.round(color[1] * 255)}, ${Math.round(color[2] * 255)}`;
+    this.elements.currentHEX.textContent = rgbToHex(color[0], color[1], color[2]).toUpperCase();
+
+    this.updateGradientBar();
+    this.elements.gradientMarker.style.left = `${strength * 100}%`;
+
+    const { vhfMatch, uhfMatch, antennaMatch } = this.currentMatch;
+    this.setBreakdownBar(this.elements.vhfBreakdown, this.elements.vhfValueDisplay, vhfMatch, color);
+    this.setBreakdownBar(this.elements.uhfBreakdown, this.elements.uhfValueDisplay, uhfMatch, color);
+    this.setBreakdownBar(this.elements.antennaBreakdown, this.elements.antennaValueDisplay, antennaMatch, color);
+
+    const paletteCells = this.elements.screenPalette.querySelectorAll('.palette-cell');
+    paletteCells.forEach((cell, idx) => {
+      const t = (idx + 1) / paletteCells.length;
+      const noise = (Math.random() - 0.5) * 0.08;
+      const mixedColor = mixColorWithBlack(color, Math.max(0, Math.min(1, t * strength + noise)));
+      (cell as HTMLElement).style.backgroundColor = rgbToCssString(mixedColor[0], mixedColor[1], mixedColor[2]);
+    });
+
+    const channelItems = this.elements.channelList.querySelectorAll('.channel-item');
+    channelItems.forEach((item) => {
+      const el = item as HTMLElement;
+      const signalId = el.dataset.signalId;
+      const isActive = signal && signal.id === signalId;
+      el.classList.toggle('active', !!isActive);
+
+      const strengthEl = el.querySelector('[data-strength]');
+      if (strengthEl) {
+        if (isActive) {
+          (strengthEl as HTMLElement).textContent = `${(strength * 100).toFixed(0)}%`;
+          (strengthEl as HTMLElement).style.color = rgbToCssString(color[0], color[1], color[2]);
+        } else {
+          (strengthEl as HTMLElement).textContent = '--';
+          (strengthEl as HTMLElement).style.color = '';
+        }
+      }
+    });
+  }
+
+  private setBreakdownBar(fillEl: HTMLElement, valueEl: HTMLElement, value: number, color: [number, number, number]): void {
+    const percent = Math.max(0, Math.min(100, value * 100));
+    fillEl.style.width = `${percent.toFixed(1)}%`;
+
+    const barColor = mixColorWithBlack(color, 0.3 + value * 0.7);
+    fillEl.style.backgroundColor = rgbToCssString(barColor[0], barColor[1], barColor[2]);
+    fillEl.style.boxShadow = `0 0 8px ${rgbToCssString(barColor[0], barColor[1], barColor[2])}80`;
+    valueEl.textContent = `${percent.toFixed(0)}%`;
   }
 
   private animate(): void {

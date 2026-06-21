@@ -8,19 +8,20 @@
 </head>
 <body>
   <div id="app">
-    <div class="tv-frame">
-      <div class="tv-screen-container">
-        <canvas id="glCanvas"></canvas>
-        <div class="screen-glare"></div>
-        <div class="scanlines"></div>
-        <div id="signalOverlay" class="signal-overlay">
-          <div class="signal-name"></div>
-          <div class="signal-description"></div>
-          <div class="binary-stream"></div>
+    <div class="main-container">
+      <div class="tv-frame">
+        <div class="tv-screen-container">
+          <canvas id="glCanvas"></canvas>
+          <div class="screen-glare"></div>
+          <div class="scanlines"></div>
+          <div id="signalOverlay" class="signal-overlay">
+            <div class="signal-name"></div>
+            <div class="signal-description"></div>
+            <div class="binary-stream"></div>
+          </div>
         </div>
-      </div>
-      
-      <div class="tv-body">
+        
+        <div class="tv-body">
         <div class="brand-label">CHANNEL ZERO</div>
         
         <div class="controls-panel">
@@ -69,6 +70,85 @@
         <div class="instructions">
           <div>Drag knobs to tune • Scroll to fine-tune</div>
           <div id="foundCount">Signals found: 0 / 4</div>
+        </div>
+        </div>
+      </div>
+
+      <div class="color-analyzer">
+        <div class="analyzer-header">
+          <span class="analyzer-title">COLOR ANALYZER</span>
+          <span class="analyzer-status" id="analyzerStatus">IDLE</span>
+        </div>
+
+        <div class="analyzer-section">
+          <div class="section-label">SIGNAL CHANNELS</div>
+          <div class="channel-list" id="channelList">
+          </div>
+        </div>
+
+        <div class="analyzer-section">
+          <div class="section-label">CURRENT SIGNAL</div>
+          <div class="current-signal-panel">
+            <div class="color-preview-large" id="currentColorPreview"></div>
+            <div class="signal-info">
+              <div class="info-row">
+                <span class="info-label">CHANNEL</span>
+                <span class="info-value" id="currentChannelName">--</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">STRENGTH</span>
+                <span class="info-value" id="currentStrength">0.0%</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">RGB</span>
+                <span class="info-value" id="currentRGB">0, 0, 0</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">HEX</span>
+                <span class="info-value" id="currentHEX">#000000</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="analyzer-section">
+          <div class="section-label">SCREEN PALETTE</div>
+          <div class="palette-grid" id="screenPalette">
+          </div>
+        </div>
+
+        <div class="analyzer-section">
+          <div class="section-label">STRENGTH GRADIENT</div>
+          <div class="gradient-container">
+            <div class="gradient-bar" id="strengthGradient"></div>
+            <div class="gradient-labels">
+              <span>WEAK</span>
+              <span>MEDIUM</span>
+              <span>STRONG</span>
+            </div>
+            <div class="gradient-marker" id="gradientMarker"></div>
+          </div>
+        </div>
+
+        <div class="analyzer-section">
+          <div class="section-label">MATCH BREAKDOWN</div>
+          <div class="breakdown-bars">
+            <div class="breakdown-item">
+              <span class="breakdown-label">VHF</span>
+              <div class="breakdown-bar"><div class="breakdown-fill" id="vhfBreakdown"></div></div>
+              <span class="breakdown-value" id="vhfValueDisplay">0%</span>
+            </div>
+            <div class="breakdown-item">
+              <span class="breakdown-label">UHF</span>
+              <div class="breakdown-bar"><div class="breakdown-fill" id="uhfBreakdown"></div></div>
+              <span class="breakdown-value" id="uhfValueDisplay">0%</span>
+            </div>
+            <div class="breakdown-item">
+              <span class="breakdown-label">ANTENNA</span>
+              <div class="breakdown-bar"><div class="breakdown-fill" id="antennaBreakdown"></div></div>
+              <span class="breakdown-value" id="antennaValueDisplay">0%</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
